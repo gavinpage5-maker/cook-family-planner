@@ -25,10 +25,17 @@ input,select,button{font:inherit}input,select{width:100%;padding:11px;border:1px
 details summary{cursor:pointer;font-weight:bold}.edit-grid{display:grid;grid-template-columns:2fr .7fr .7fr auto;gap:7px;margin-top:8px}
 @media(max-width:650px){.row,.filters,.actions{grid-template-columns:1fr}.product{grid-template-columns:1fr}.qty{justify-content:flex-end}.edit-grid{grid-template-columns:1fr 1fr}.edit-grid input:first-child{grid-column:1/-1}}
 @media print{header,.controls,.actions,details{display:none!important}body{background:white}.card{box-shadow:none}}
+
+.live-status{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:bold}
+.live-dot{width:9px;height:9px;border-radius:50%;background:#c68b24}
+.live-dot.ok{background:#25a35a}.live-dot.bad{background:#b7443e}
+.member-card{border:1px solid var(--line);border-radius:11px;padding:10px;margin:8px 0;background:white}
+.member-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cloud-note{background:#eef5ff;border-left:4px solid #4a78c2;padding:10px;border-radius:7px;margin-top:10px}
 </style>
 </head>
 <body>
-<header><div class="head"><h1>Family Holiday COOK Planner</h1><div class="basket-pill" id="pill">0 items · £0.00</div></div></header>
+<header><div class="head"><h1>Family Holiday COOK Planner</h1><div><div class="basket-pill" id="pill">0 items · £0.00</div><div class="live-status" style="margin-top:6px;color:white"><span id="liveDot" class="live-dot"></span><span id="liveText">Connecting…</span></div></div></div></header>
 <main>
 <section class="card controls">
 <div class="row">
@@ -53,16 +60,16 @@ details summary{cursor:pointer;font-weight:bold}.edit-grid{display:grid;grid-tem
 <div id="summary"></div>
 <div class="actions">
 <button class="btn wa" onclick="shareWhatsApp()">Share basket to WhatsApp</button>
-<button class="btn primary" onclick="saveToFamily()">Add to family order</button>
-<button class="btn soft" onclick="copyShareLink()">Copy import link</button>
+<button class="btn primary" onclick="saveToFamily()">Save my order live</button>
+<button class="btn soft" onclick="refreshLive()">Refresh live order</button>
 <button class="btn soft" onclick="window.print()">Print / save PDF</button>
 <button class="btn danger" onclick="clearBasket()">Clear current basket</button>
 <button class="btn soft" onclick="exportFamily()">Copy final family order</button>
-</div>
+</div><div class="cloud-note small">Orders are now stored in the shared Firebase database. Everyone using the GitHub Pages link will see the same combined order.</div>
 </section>
 
 <section class="card">
-<h2 style="font-size:1.15rem;margin-top:0">Combined family order</h2>
+<h2 style="font-size:1.15rem;margin-top:0">Live combined family order</h2>
 <div id="family"></div>
 </section>
 
@@ -79,20 +86,40 @@ details summary{cursor:pointer;font-weight:bold}.edit-grid{display:grid;grid-tem
 
 <section class="card small">
 <strong>Important:</strong> This is an independent personal planning tool, not a COOK ordering service.
-The catalogue excludes breakfasts, vegan meals and the entertaining range. Curries now have their own category, and applicable serves 6 or 6–8 products are included. Prices were checked against COOK product pages in July 2026 and should be confirmed before buying. Offers and local availability may differ.
+The catalogue excludes breakfasts, vegan meals and the entertaining range. Curries have their own category, applicable serves 6 or 6–8 products are included, and family orders are synchronised live through Firebase. Prices were checked against COOK product pages in July 2026 and should be confirmed before buying. Offers and local availability may differ.
 </section>
 </main>
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+import {
+  getDatabase, ref, set, remove, onValue, get
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBpK7Xjd0vqR6-84hBym7WZlIVlhaFOePY",
+  authDomain: "cook-family-planner.firebaseapp.com",
+  databaseURL: "https://cook-family-planner-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "cook-family-planner",
+  storageBucket: "cook-family-planner.firebasestorage.app",
+  messagingSenderId: "474467128927",
+  appId: "1:474467128927:web:3c3cf0f1a24f9171a0edea"
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getDatabase(firebaseApp);
+const HOLIDAY_ID = "family-holiday-2026";
+const ordersRef = ref(db, `holidays/${HOLIDAY_ID}/orders`);
+
 const STARTER=[{"id":1,"name":"Beef Massaman Curry","category":"Curries","serves":1,"price":7.0,"diet":"Meat"},{"id":2,"name":"Butter Chicken Curry","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":3,"name":"Butter Chicken Curry","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":4,"name":"Chicken Jalfrezi","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":5,"name":"Chicken Jalfrezi","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":6,"name":"Chicken Korma","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":7,"name":"Chicken Korma","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":8,"name":"Chicken Panang Curry","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":9,"name":"Chicken Panang Curry","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":10,"name":"Chicken Tikka Masala","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":11,"name":"Chicken Tikka Masala","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":12,"name":"Green Thai Chicken Curry","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":13,"name":"Green Thai Chicken Curry","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":14,"name":"Green Thai Chicken Curry","category":"Curries","serves":4,"price":19.95,"diet":"Meat"},{"id":15,"name":"Red Thai Chicken Curry","category":"Curries","serves":1,"price":6.5,"diet":"Meat"},{"id":16,"name":"Red Thai Chicken Curry","category":"Curries","serves":2,"price":11.0,"diet":"Meat"},{"id":17,"name":"Basil & Mascarpone Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":18,"name":"Basil & Mascarpone Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":19,"name":"Cashew Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":20,"name":"Cashew Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":21,"name":"Chicken Alexander","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":22,"name":"Chicken Alexander","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":23,"name":"Chicken Alexander","category":"Chicken","serves":4,"price":19.95,"diet":"Meat"},{"id":24,"name":"Chicken Chow Mein","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":25,"name":"Chicken Chow Mein","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":26,"name":"Chicken Dijon","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":27,"name":"Chicken Dijon","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":28,"name":"Chicken Dijon","category":"Chicken","serves":4,"price":19.95,"diet":"Meat"},{"id":29,"name":"Chicken Ramen","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":30,"name":"Chicken Ramen","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":31,"name":"Chicken and Mushroom Lasagne","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":32,"name":"Chicken and Mushroom Lasagne","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":33,"name":"Chicken and Mushroom Lasagne","category":"Chicken","serves":4,"price":19.95,"diet":"Meat"},{"id":34,"name":"Chicken and Tomato Pasta Bake","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":35,"name":"Chicken and Tomato Pasta Bake","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":36,"name":"Chicken in Black Bean Sauce","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":37,"name":"Chicken in Black Bean Sauce","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":38,"name":"Chicken, Pea & Bacon Risotto","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":39,"name":"Chicken, Pea & Bacon Risotto","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":40,"name":"Coq au Vin","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":41,"name":"Coq au Vin","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":42,"name":"Coq au Vin","category":"Chicken","serves":4,"price":19.95,"diet":"Meat"},{"id":43,"name":"Creamy Chicken with Mushrooms & Bacon","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":44,"name":"Creamy Chicken with Mushrooms & Bacon","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":45,"name":"Hearty Chicken Casserole","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":46,"name":"Hearty Chicken Casserole","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":47,"name":"Honey & Ginger Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":48,"name":"Honey & Ginger Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":49,"name":"Moroccan Spiced Harissa Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":50,"name":"Moroccan Spiced Harissa Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":51,"name":"Sweet & Sour Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":52,"name":"Sweet & Sour Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":53,"name":"Tarragon & Lemon Chicken","category":"Chicken","serves":1,"price":6.5,"diet":"Meat"},{"id":54,"name":"Tarragon & Lemon Chicken","category":"Chicken","serves":2,"price":11.0,"diet":"Meat"},{"id":55,"name":"Beef Bourguignon","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":56,"name":"Beef Bourguignon","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":57,"name":"Beef Stroganoff","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":58,"name":"Beef Stroganoff","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":59,"name":"Chilli con Carne","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":60,"name":"Chilli con Carne","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":61,"name":"Chilli con Carne","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":62,"name":"Cottage Pie","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":63,"name":"Cottage Pie","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":64,"name":"Cottage Pie","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":65,"name":"Lamb Moussaka","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":66,"name":"Lamb Moussaka","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":67,"name":"Lamb Moussaka","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":68,"name":"Lamb Tagine","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":69,"name":"Lamb Tagine","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":70,"name":"Lasagne Al Forno","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":71,"name":"Lasagne Al Forno","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":72,"name":"Lasagne Al Forno","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":73,"name":"Mac Cheese with Smoky Bacon","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":74,"name":"Mac Cheese with Smoky Bacon","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":75,"name":"Meatballs in a Rustic Tomato Sauce","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":76,"name":"Meatballs in a Rustic Tomato Sauce","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":77,"name":"Meatballs in a Rustic Tomato Sauce","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":78,"name":"Recipes for Change Lasagne","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":79,"name":"Recipes for Change Lasagne","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":80,"name":"Sausage Casserole","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":81,"name":"Sausage Casserole","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":82,"name":"Shepherd's Pie","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":83,"name":"Shepherd's Pie","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":84,"name":"Shepherd's Pie","category":"Classics","serves":4,"price":19.95,"diet":"Meat"},{"id":85,"name":"Tartiflette","category":"Classics","serves":1,"price":6.5,"diet":"Meat"},{"id":86,"name":"Tartiflette","category":"Classics","serves":2,"price":11.0,"diet":"Meat"},{"id":87,"name":"Classic Fish Pie","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":88,"name":"Classic Fish Pie","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":89,"name":"Classic Fish Pie","category":"Fish & Seafood","serves":4,"price":19.95,"diet":"Fish"},{"id":90,"name":"Cod and Spinach Gratin","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":91,"name":"Cod and Spinach Gratin","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":92,"name":"Fisherman's Pie","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":93,"name":"Fisherman's Pie","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":94,"name":"Salmon and Asparagus Gratin","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":95,"name":"Salmon and Asparagus Gratin","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":96,"name":"Smoked Haddock & Bacon Gratin","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":97,"name":"Smoked Haddock & Bacon Gratin","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":98,"name":"Thai-Style Fish Curry","category":"Fish & Seafood","serves":1,"price":6.5,"diet":"Fish"},{"id":99,"name":"Thai-Style Fish Curry","category":"Fish & Seafood","serves":2,"price":11.0,"diet":"Fish"},{"id":100,"name":"Beef Bourguignon Pie","category":"Pies","serves":2,"price":11.0,"diet":"Meat"},{"id":101,"name":"Beef Bourguignon Pie","category":"Pies","serves":4,"price":19.95,"diet":"Meat"},{"id":102,"name":"Chicken & Mushroom Pie","category":"Pies","serves":2,"price":11.0,"diet":"Meat"},{"id":103,"name":"Chicken & Mushroom Pie","category":"Pies","serves":4,"price":19.95,"diet":"Meat"},{"id":104,"name":"Chicken, Ham & Leek Pie","category":"Pies","serves":2,"price":11.0,"diet":"Meat"},{"id":105,"name":"Chicken, Ham & Leek Pie","category":"Pies","serves":4,"price":19.95,"diet":"Meat"},{"id":106,"name":"Lamb & Mint Pie","category":"Pies","serves":2,"price":11.0,"diet":"Meat"},{"id":107,"name":"Lamb & Mint Pie","category":"Pies","serves":4,"price":19.95,"diet":"Meat"},{"id":108,"name":"Steak & Ale Pie","category":"Pies","serves":2,"price":11.0,"diet":"Meat"},{"id":109,"name":"Steak & Ale Pie","category":"Pies","serves":4,"price":19.95,"diet":"Meat"},{"id":110,"name":"Aubergine Parmigiana","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":111,"name":"Aubergine Parmigiana","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":112,"name":"Creamy Vegetable Gratin","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":113,"name":"Creamy Vegetable Gratin","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":114,"name":"Macaroni Cheese","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":115,"name":"Macaroni Cheese","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":116,"name":"Portobello Mushroom Risotto","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":117,"name":"Portobello Mushroom Risotto","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":118,"name":"Roasted Vegetable Lasagne","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":119,"name":"Roasted Vegetable Lasagne","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":120,"name":"Roasted Vegetable Lasagne","category":"Vegetarian","serves":4,"price":19.95,"diet":"Vegetarian"},{"id":121,"name":"Saag Paneer Curry","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":122,"name":"Saag Paneer Curry","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":123,"name":"Spinach & Ricotta Cannelloni","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":124,"name":"Spinach & Ricotta Cannelloni","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":125,"name":"Vegetable Moussaka","category":"Vegetarian","serves":1,"price":6.5,"diet":"Vegetarian"},{"id":126,"name":"Vegetable Moussaka","category":"Vegetarian","serves":2,"price":11.0,"diet":"Vegetarian"},{"id":127,"name":"Aloo Gobi","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":128,"name":"Braised Red Cabbage","category":"Sides","serves":2,"price":3.75,"diet":"Vegetarian"},{"id":129,"name":"Braised Red Cabbage","category":"Sides","serves":4,"price":5.25,"diet":"Vegetarian"},{"id":130,"name":"Chicken Katsu Bites","category":"Sides","serves":2,"price":4.25,"diet":"Meat"},{"id":131,"name":"Coconut and Lime Leaf Rice","category":"Sides","serves":1,"price":2.0,"diet":"Vegetarian"},{"id":132,"name":"Coconut and Lime Leaf Rice","category":"Sides","serves":2,"price":3.0,"diet":"Vegetarian"},{"id":133,"name":"Creamed Spinach","category":"Sides","serves":2,"price":3.75,"diet":"Vegetarian"},{"id":134,"name":"Dauphinoise Potatoes","category":"Sides","serves":2,"price":4.25,"diet":"Vegetarian"},{"id":135,"name":"Dauphinoise Potatoes","category":"Sides","serves":4,"price":6.5,"diet":"Vegetarian"},{"id":136,"name":"Duck Spring Rolls","category":"Sides","serves":2,"price":4.75,"diet":"Meat"},{"id":137,"name":"Egg Fried Rice","category":"Sides","serves":1,"price":2.0,"diet":"Vegetarian"},{"id":138,"name":"Egg Fried Rice","category":"Sides","serves":2,"price":3.0,"diet":"Vegetarian"},{"id":139,"name":"Garlic & Coriander Naan","category":"Sides","serves":2,"price":2.75,"diet":"Vegetarian"},{"id":140,"name":"Garlic Bread","category":"Sides","serves":2,"price":3.25,"diet":"Vegetarian"},{"id":141,"name":"Korean-Style Chicken Wings","category":"Sides","serves":2,"price":4.0,"diet":"Meat"},{"id":142,"name":"Mashed Potato","category":"Sides","serves":2,"price":3.25,"diet":"Vegetarian"},{"id":143,"name":"Mashed Potato","category":"Sides","serves":4,"price":4.95,"diet":"Vegetarian"},{"id":144,"name":"Minted Couscous","category":"Sides","serves":2,"price":4.0,"diet":"Vegetarian"},{"id":145,"name":"Onion Bhajis","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":146,"name":"Plain Basmati Rice","category":"Sides","serves":1,"price":1.75,"diet":"Vegetarian"},{"id":147,"name":"Plain Basmati Rice","category":"Sides","serves":2,"price":2.75,"diet":"Vegetarian"},{"id":148,"name":"Roast Potatoes","category":"Sides","serves":2,"price":3.95,"diet":"Vegetarian"},{"id":149,"name":"Roast Potatoes","category":"Sides","serves":4,"price":5.25,"diet":"Vegetarian"},{"id":150,"name":"Saag Paneer","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":151,"name":"Soy Garlic Broccoli & Greens","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":152,"name":"Thai Salmon Fishcakes","category":"Sides","serves":2,"price":4.75,"diet":"Fish"},{"id":153,"name":"Trio of Greens","category":"Sides","serves":1,"price":2.35,"diet":"Vegetarian"},{"id":154,"name":"Trio of Greens","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":155,"name":"Trio of Greens","category":"Sides","serves":4,"price":4.95,"diet":"Vegetarian"},{"id":156,"name":"Vegetable Spring Rolls","category":"Sides","serves":2,"price":3.5,"diet":"Vegetarian"},{"id":157,"name":"Apple & Blackberry Crumble","category":"Desserts","serves":2,"price":5.95,"diet":"Vegetarian"},{"id":158,"name":"Apple & Blackberry Crumble","category":"Desserts","serves":4,"price":9.95,"diet":"Vegetarian"},{"id":159,"name":"Apple Strudel","category":"Desserts","serves":6,"price":9.95,"diet":"Vegetarian"},{"id":160,"name":"Chocolate & Almond Torte","category":"Desserts","serves":6,"price":9.95,"diet":"Vegetarian"},{"id":161,"name":"Chocolate & Salted Caramel Roulade","category":"Desserts","serves":6,"price":12.95,"diet":"Vegetarian"},{"id":162,"name":"Chocolate Brownie Pudding","category":"Desserts","serves":2,"price":5.95,"diet":"Vegetarian"},{"id":163,"name":"Chocolate Brownie Pudding","category":"Desserts","serves":4,"price":9.95,"diet":"Vegetarian"},{"id":164,"name":"Individual Lemon Tarts","category":"Desserts","serves":2,"price":4.25,"diet":"Vegetarian"},{"id":165,"name":"Lemon Drizzle Cake","category":"Desserts","serves":6,"price":10.95,"diet":"Vegetarian"},{"id":166,"name":"Mango & Passion Fruit Cheesecakes","category":"Desserts","serves":2,"price":4.25,"diet":"Vegetarian"},{"id":167,"name":"Rhubarb & Custard Pudding","category":"Desserts","serves":6,"price":6.27,"diet":"Vegetarian"},{"id":168,"name":"Rhubarb Crumble","category":"Desserts","serves":2,"price":5.95,"diet":"Vegetarian"},{"id":169,"name":"Rhubarb Crumble","category":"Desserts","serves":4,"price":9.95,"diet":"Vegetarian"},{"id":170,"name":"Sicilian Lemon Cheesecakes","category":"Desserts","serves":2,"price":4.25,"diet":"Vegetarian"},{"id":171,"name":"Sticky Toffee Pudding","category":"Desserts","serves":2,"price":5.95,"diet":"Vegetarian"},{"id":172,"name":"Sticky Toffee Pudding","category":"Desserts","serves":4,"price":9.95,"diet":"Vegetarian"},{"id":173,"name":"Sticky Toffee Pudding","category":"Desserts","serves":6,"price":8.95,"diet":"Vegetarian"}];
 let catalogue=JSON.parse(localStorage.getItem("cookCatalogue")||"null")||STARTER;
 let basket=JSON.parse(localStorage.getItem("cookBasket")||"{}");
-let family=JSON.parse(localStorage.getItem("cookFamily")||"[]");
+let family=[];
 let category="All";
 
 function money(v){return new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v)}
-function save(){localStorage.setItem("cookBasket",JSON.stringify(basket));localStorage.setItem("cookFamily",JSON.stringify(family))}
+function save(){localStorage.setItem("cookBasket",JSON.stringify(basket))}
 function categories(){return ["All",...new Set(catalogue.map(x=>x.category))]}
-function renderTabs(){tabs.innerHTML=categories().map(c=>`<button class="tab ${c===category?"active":""}" onclick="category='${c.replaceAll("'","\\'")}';render()">${c}</button>`).join("")}
+function chooseCategory(c){category=c;render()}
+function renderTabs(){tabs.innerHTML=categories().map(c=>`<button class="tab ${c===category?"active":""}" data-category="${c.replaceAll('"','&quot;')}">${c}</button>`).join("");tabs.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>chooseCategory(b.dataset.category)))}
 function visible(){
  const q=search.value.toLowerCase(),s=serves.value,d=diet.value;
  return catalogue.filter(p=>(category==="All"||p.category===category)&&(!q||(p.name+" "+p.category).toLowerCase().includes(q))&&(!s||(s==="6"?p.serves>=6:String(p.serves)===s))&&(!d||p.diet===d));
@@ -115,13 +142,43 @@ function orderText(o=currentOrder()){
  const t=totals(o.items);return [`🍽️ COOK holiday selection – ${o.person}${o.note?" ("+o.note+")":""}`,"",...o.items.map(p=>`• ${p.qty} × ${p.name} (serves ${p.serves}) – ${money(p.qty*p.price)}`),"",`Estimated total: ${money(t.cost)}`,`Approximate portions: ${t.portions}`,"","Please confirm current price and availability."].join("\n")
 }
 function shareWhatsApp(){if(!selected().length)return alert("Choose at least one product.");window.open("https://wa.me/?text="+encodeURIComponent(orderText()),"_blank")}
-function saveToFamily(){if(!selected().length)return alert("Choose at least one product.");const o=currentOrder();family=family.filter(x=>x.person.toLowerCase()!==o.person.toLowerCase());family.push(o);basket={};save();render();alert(o.person+"'s order has been added.")}
+async function saveToFamily(){
+ if(!selected().length)return alert("Choose at least one product.");
+ const o=currentOrder();
+ const safeName=o.person.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"family-member";
+ try{
+   await set(ref(db, `holidays/${HOLIDAY_ID}/orders/${safeName}`), o);
+   basket={};save();render();
+   alert(o.person+"'s order has been saved to the live family order.");
+ }catch(err){
+   console.error(err);alert("The order could not be saved. Check the database connection and rules.");
+ }
+}
 function clearBasket(){basket={};save();render()}
 function renderFamily(){
- if(!family.length){familyEl=`<div class="empty">No family orders saved yet.</div>`;document.getElementById("family").innerHTML=familyEl;return}
- let all={}; family.forEach(o=>o.items.forEach(p=>{let k=p.name+"|"+p.serves+"|"+p.price;if(!all[k])all[k]={...p,qty:0,people:[]};all[k].qty+=p.qty;all[k].people.push(o.person+" × "+p.qty)}));
+ const familyBox=document.getElementById("family");
+ if(!family.length){familyBox.innerHTML=`<div class="empty">No live family orders saved yet.</div>`;return}
+ let all={};
+ family.forEach(o=>o.items.forEach(p=>{
+   let k=p.name+"|"+p.serves+"|"+p.price;
+   if(!all[k])all[k]={...p,qty:0,people:[]};
+   all[k].qty+=p.qty;
+   all[k].people.push(o.person+" × "+p.qty);
+ }));
  let arr=Object.values(all),t=totals(arr);
- document.getElementById("family").innerHTML=family.map((o,i)=>`<div class="summary-line"><span><strong>${o.person}</strong>${o.note?" – "+o.note:""}</span><button class="btn danger" style="padding:5px 8px" onclick="family.splice(${i},1);save();render()">Remove</button></div>`).join("")+`<div class="family-order">${arr.map(p=>`<div class="summary-line"><span>${p.qty} × ${p.name} (serves ${p.serves})<div class="small">${p.people.join(", ")}</div></span><strong>${money(p.qty*p.price)}</strong></div>`).join("")}<div class="summary-line total"><span>Grand total · ${t.portions} portions</span><span>${money(t.cost)}</span></div></div>`;
+ familyBox.innerHTML=family.map((o,i)=>{
+   const ot=totals(o.items);
+   const key=o._key;
+   return `<div class="member-card">
+     <div class="member-head">
+       <span><strong>${o.person}</strong>${o.note?" – "+o.note:""}<br>
+       <span class="small">${o.items.length} product lines · ${money(ot.cost)}</span></span>
+       <button class="btn danger" style="padding:6px 9px" onclick="removeLiveOrder('${key}')">Remove</button>
+     </div>
+   </div>`;
+ }).join("")+`<div class="family-order">${
+   arr.map(p=>`<div class="summary-line"><span>${p.qty} × ${p.name} (serves ${p.serves})<div class="small">${p.people.join(", ")}</div></span><strong>${money(p.qty*p.price)}</strong></div>`).join("")
+ }<div class="summary-line total"><span>Grand total · ${t.portions} portions</span><span>${money(t.cost)}</span></div></div>`;
 }
 function familyText(){
  if(!family.length)return "";
@@ -131,16 +188,45 @@ function familyText(){
 }
 async function copyText(text,msg){try{await navigator.clipboard.writeText(text);alert(msg)}catch(e){prompt("Copy this:",text)}}
 function exportFamily(){if(!family.length)return alert("No family orders saved.");copyText(familyText(),"Final family order copied.")}
-function copyShareLink(){
- if(!selected().length)return alert("Choose at least one product.");
- const payload=btoa(unescape(encodeURIComponent(JSON.stringify(currentOrder()))));
- const u=location.href.split("#")[0]+"#order="+payload;
- copyText(u,"Import link copied. Send it to the organiser.");
+
+
+
+async function removeLiveOrder(key){
+ if(!confirm("Remove this family member's saved order?"))return;
+ try{await remove(ref(db, `holidays/${HOLIDAY_ID}/orders/${key}`));}
+ catch(err){console.error(err);alert("The order could not be removed.");}
 }
-function importHash(){
- if(!location.hash.startsWith("#order="))return;
- try{const o=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));family=family.filter(x=>x.person.toLowerCase()!==o.person.toLowerCase());family.push(o);save();history.replaceState(null,"",location.pathname+location.search);alert(o.person+"'s shared order was imported.");}catch(e){}
+async function refreshLive(){
+ try{
+   const snap=await get(ordersRef);
+   applySnapshot(snap);
+   alert("The live family order has been refreshed.");
+ }catch(err){console.error(err);alert("Could not refresh the live order.");}
 }
+function applySnapshot(snapshot){
+ const value=snapshot.val()||{};
+ family=Object.entries(value).map(([key,o])=>({...o,_key:key}));
+ family.sort((a,b)=>(a.person||"").localeCompare(b.person||""));
+ document.getElementById("liveDot").className="live-dot ok";
+ document.getElementById("liveText").textContent="Live";
+ renderFamily();
+}
+onValue(ordersRef, applySnapshot, err=>{
+ console.error(err);
+ document.getElementById("liveDot").className="live-dot bad";
+ document.getElementById("liveText").textContent="Connection error";
+ document.getElementById("family").innerHTML='<div class="empty">Could not load the shared order. Check Firebase rules and internet connection.</div>';
+});
+
+window.removeLiveOrder=removeLiveOrder;
+window.refreshLive=refreshLive;
+window.saveToFamily=saveToFamily;
+window.shareWhatsApp=shareWhatsApp;
+window.clearBasket=clearBasket;
+window.exportFamily=exportFamily;
+window.addProduct=addProduct;
+window.change=change;
+
 function addProduct(){
  const name=newName.value.trim(),sv=+newServes.value,pr=+newPrice.value;
  if(!name||!sv||pr<0)return alert("Enter a product name, serving size and price.");
@@ -148,6 +234,6 @@ function addProduct(){
  localStorage.setItem("cookCatalogue",JSON.stringify(catalogue));newName.value=newServes.value=newPrice.value="";category="Added products";render();
 }
 ["search","serves","diet"].forEach(x=>document.getElementById(x).addEventListener("input",render));
-const familyEl=document.getElementById("family");importHash();render();
+const familyEl=document.getElementById("family");render();
 </script>
 </body></html>
